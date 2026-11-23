@@ -86,4 +86,68 @@ export class PrismaAgendamentoRepository implements IAgendamentoRepository {
     });
     return paraEntidade(atualizado);
   }
+
+  // Método para transações (usado por RemarcarAgendamento)
+  async transacao<T>(fn: (repo: IAgendamentoRepository) => Promise<T>): Promise<T> {
+    return prisma.$transaction(async (tx) => {
+      const repoTx: IAgendamentoRepository = {
+        criar: async (agendamento: Agendamento) => {
+          const criado = await tx.agendamento.create({
+            data: {
+              usuarioId: agendamento.usuarioId,
+              profissionalId: agendamento.profissionalId,
+              dataHoraInicio: agendamento.dataHoraInicio,
+              dataHoraFim: agendamento.dataHoraFim,
+              status: agendamento.status,
+            },
+          });
+          return paraEntidade(criado);
+        },
+        buscarConflitosDoDia: async (usuarioId: number, profissionalId: number, inicioDoDia: Date, fimDoDia: Date) => {
+          const encontrados = await tx.agendamento.findMany({
+            where: {
+              status: { not: 'CANCELADO' },
+              dataHoraInicio: { gte: inicioDoDia, lte: fimDoDia },
+              OR: [{ profissionalId }, { usuarioId }],
+            },
+          });
+          return encontrados.map(paraEntidade);
+        },
+        buscarPorId: async (id: number) => {
+          const encontrado = await tx.agendamento.findUnique({ where: { id } });
+          return encontrado ? paraEntidade(encontrado) : null;
+        },
+        listar: async (filtros: FiltrosAgendamento, pagina: number, limite: number) => {
+          const where: any = {};
+          if (filtros.usuarioId) where.usuarioId = filtros.usuarioId;
+          if (filtros.profissionalId) where.profissionalId = filtros.profissionalId;
+          if (filtros.status) where.status = filtros.status;
+          if (filtros.dataInicio || filtros.dataFim) {
+            where.dataHoraInicio = {};
+            if (filtros.dataInicio) where.dataHoraInicio.gte = filtros.dataInicio;
+            if (filtros.dataFim) where.dataHoraInicio.lte = filtros.dataFim;
+          }
+          const [dados, total] = await Promise.all([
+            tx.agendamento.findMany({
+              where,
+              skip: (pagina - 1) * limite,
+              take: limite,
+              orderBy: { dataHoraInicio: 'asc' },
+            }),
+            tx.agendamento.count({ where }),
+          ]);
+          return { dados: dados.map(paraEntidade), total };
+        },
+        atualizarStatus: async (id: number, status: string) => {
+          const atualizado = await tx.agendamento.update({
+            where: { id },
+            data: { status: status as StatusAgendamento },
+          });
+          return paraEntidade(atualizado);
+        },
+        transacao: async () => { throw new Error('Transação aninhada não suportada'); },
+      };
+      return fn(repoTx);
+    });
+  }
 }

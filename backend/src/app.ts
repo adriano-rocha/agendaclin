@@ -7,6 +7,7 @@ import { profissionalRoutes } from "./infra/http/routes/profissional.routes";
 import { autenticar } from "./infra/http/middlewares/autenticar";
 import { agendamentoRoutes } from "./infra/http/routes/agendamento.routes";
 import { webhookRoutes } from "./infra/http/routes/webhook.routes"; // 🔑 novo
+import { agenteRoutes } from "./infra/http/routes/agente.routes";
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use(autenticacaoRoutes);
 app.use(especialidadeRoutes);
 app.use(profissionalRoutes);
 app.use(agendamentoRoutes);
+app.use(agenteRoutes);
 
 app.get("/perfil", autenticar, (req, res) => {
   res.status(200).json({ mensagem: "Acesso liberado", usuario: req.usuario });
