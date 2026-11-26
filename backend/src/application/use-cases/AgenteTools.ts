@@ -35,7 +35,50 @@ export class AgenteTools {
     this.profissionalRepository = new PrismaProfissionalRepository();
   }
 
+  private validarIdInteiroPositivo(valor: any, nomeCampo: string): string | null {
+    if (typeof valor !== "number" || !Number.isInteger(valor) || valor <= 0) {
+      return `${nomeCampo} deve ser um inteiro positivo`;
+    }
+    return null;
+  }
+
+  private validarDataISO(valor: any, nomeCampo: string): string | null {
+    if (typeof valor !== "string" || !valor.trim()) {
+      return `${nomeCampo} deve ser uma string nao vazia no formato ISO 8601`;
+    }
+    const data = new Date(valor);
+    if (isNaN(data.getTime())) {
+      return `${nomeCampo} invalida: nao foi possivel parsear como data ISO 8601`;
+    }
+    return null;
+  }
+
+  private validarDataYYYYMMDD(valor: any, nomeCampo: string): string | null {
+    if (typeof valor !== "string" || !valor.trim()) {
+      return `${nomeCampo} deve ser uma string nao vazia no formato YYYY-MM-DD`;
+    }
+    const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) {
+      return `${nomeCampo} formato invalido: use YYYY-MM-DD`;
+    }
+    const [, anoStr, mesStr, diaStr] = match;
+    const ano = Number(anoStr);
+    const mes = Number(mesStr);
+    const dia = Number(diaStr);
+    const dataObj = new Date(ano, mes - 1, dia);
+    if (dataObj.getFullYear() !== ano || dataObj.getMonth() !== mes - 1 || dataObj.getDate() !== dia) {
+      return `${nomeCampo} invalida: data nao existe`;
+    }
+    return null;
+  }
+
   async listar_horarios_livres(profissionalId: number, data: string): Promise<ToolResult> {
+    const erroProf = this.validarIdInteiroPositivo(profissionalId, "profissionalId");
+    if (erroProf) return { success: false, error: erroProf };
+
+    const erroData = this.validarDataYYYYMMDD(data, "data");
+    if (erroData) return { success: false, error: erroData };
+
     try {
       const resultado = await this.listarHorariosLivres.executar({ profissionalId, data });
       return { success: true, data: resultado };
@@ -45,6 +88,12 @@ export class AgenteTools {
   }
 
   async criar_agendamento(profissionalId: number, dataHoraInicio: string, context: AgenteContext): Promise<ToolResult> {
+    const erroProf = this.validarIdInteiroPositivo(profissionalId, "profissionalId");
+    if (erroProf) return { success: false, error: erroProf };
+
+    const erroData = this.validarDataISO(dataHoraInicio, "dataHoraInicio");
+    if (erroData) return { success: false, error: erroData };
+
     try {
       const novoAgendamento = await this.criarAgendamento.executar({
         usuarioId: context.usuarioId,
@@ -54,12 +103,12 @@ export class AgenteTools {
 
       const profissional = await this.profissionalRepository.buscarPorId(novoAgendamento.profissionalId);
 
-      return { 
-        success: true, 
-        data: { 
+      return {
+        success: true,
+        data: {
           agendamento: novoAgendamento,
-          profissional 
-        } 
+          profissional
+        }
       };
     } catch (erro: any) {
       return { success: false, error: erro.message };
@@ -67,6 +116,9 @@ export class AgenteTools {
   }
 
   async cancelar_agendamento(agendamentoId: number, context: AgenteContext): Promise<ToolResult> {
+    const erroId = this.validarIdInteiroPositivo(agendamentoId, "agendamentoId");
+    if (erroId) return { success: false, error: erroId };
+
     try {
       const agendamento = await this.buscarAgendamentoPorId.executar(agendamentoId);
 
@@ -82,6 +134,12 @@ export class AgenteTools {
   }
 
   async remarcar_agendamento(agendamentoId: number, novaDataHoraInicio: string, context: AgenteContext): Promise<ToolResult> {
+    const erroId = this.validarIdInteiroPositivo(agendamentoId, "agendamentoId");
+    if (erroId) return { success: false, error: erroId };
+
+    const erroData = this.validarDataISO(novaDataHoraInicio, "novaDataHoraInicio");
+    if (erroData) return { success: false, error: erroData };
+
     try {
       const resultado = await this.remarcarAgendamento.executar({
         agendamentoId,
@@ -111,7 +169,7 @@ export class AgenteTools {
       },
       {
         name: "criar_agendamento",
-        description: "Cria um agendamento para o paciente autenticado com o profissional na data/hora indicada. Duração fixa: 50 min. Retorna erro se houver conflito de horário (profissional OU paciente).",
+        description: "Cria um agendamento para o paciente autenticado com o profissional na data/hora indicada. Duracao fixa: 50 min. Retorna erro se houver conflito de horário (profissional OU paciente).",
         parameters: {
           type: "object",
           properties: {
@@ -123,7 +181,7 @@ export class AgenteTools {
       },
       {
         name: "cancelar_agendamento",
-        description: "Cancela agendamento existente se tiver >= 2h de antecedência. Paciente só cancela o próprio; admin cancela qualquer.",
+        description: "Cancela agendamento existente se tiver >= 2h de antecedencia. Paciente só cancela o próprio; admin cancela qualquer.",
         parameters: {
           type: "object",
           properties: {
@@ -134,7 +192,7 @@ export class AgenteTools {
       },
       {
         name: "remarcar_agendamento",
-        description: "Cancela agendamento antigo e cria novo no horário indicado (transação atômica). Valida antecedência no antigo e conflito no novo.",
+        description: "Cancela agendamento antigo e cria novo no horário indicado (transação atomica). Valida antecedência no antigo e conflito no novo.",
         parameters: {
           type: "object",
           properties: {
