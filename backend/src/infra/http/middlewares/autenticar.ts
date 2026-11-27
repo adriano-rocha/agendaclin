@@ -14,7 +14,11 @@ declare global {
   }
 }
 
-export function autenticar(req: Request, res: Response, next: NextFunction): void {
+export function autenticar(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
   const authHeader = req.headers.authorization;
 
   if (!authHeader) {
@@ -25,7 +29,14 @@ export function autenticar(req: Request, res: Response, next: NextFunction): voi
   const [, token] = authHeader.split(" ");
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET as string) as TokenPayload;
+    const payload = jwt.verify(
+      token,
+      process.env.JWT_SECRET as string,
+    ) as TokenPayload;
+    if (typeof payload.id !== "number" || typeof payload.perfil !== "string") {
+      res.status(401).json({ erro: "Token inválido ou expirado" });
+      return;
+    }
     req.usuario = payload;
     next();
   } catch {

@@ -6,6 +6,7 @@ import { CancelarAgendamento } from "./CancelarAgendamento";
 import { RemarcarAgendamento } from "./RemarcarAgendamento";
 import { BuscarAgendamentoPorId } from "./BuscarAgendamentoPorId";
 import { PrismaProfissionalRepository } from "../../infra/database/repositories/PrismaProfissionalRepository";
+import { IAcaoConfirmacaoService } from "../../application/services/IAcaoConfirmacaoService";
 
 export interface AgenteContext {
   usuarioId: number;
@@ -16,6 +17,9 @@ export interface ToolResult {
   success: boolean;
   data?: any;
   error?: string;
+  pendente?: boolean;
+  token?: string;
+  resumo?: string;
 }
 
 export class AgenteTools {
@@ -25,14 +29,16 @@ export class AgenteTools {
   private remarcarAgendamento: RemarcarAgendamento;
   private buscarAgendamentoPorId: BuscarAgendamentoPorId;
   private profissionalRepository: IProfissionalRepository;
+  private acaoConfirmacaoService: IAcaoConfirmacaoService;
 
-  constructor(agendamentoRepository: IAgendamentoRepository) {
+  constructor(agendamentoRepository: IAgendamentoRepository, acaoConfirmacaoService?: IAcaoConfirmacaoService) {
     this.listarHorariosLivres = new ListarHorariosLivres(agendamentoRepository);
     this.criarAgendamento = new CriarAgendamento(agendamentoRepository);
     this.cancelarAgendamento = new CancelarAgendamento(agendamentoRepository);
     this.remarcarAgendamento = new RemarcarAgendamento(agendamentoRepository);
     this.buscarAgendamentoPorId = new BuscarAgendamentoPorId(agendamentoRepository);
     this.profissionalRepository = new PrismaProfissionalRepository();
+    this.acaoConfirmacaoService = acaoConfirmacaoService!;
   }
 
   private validarIdInteiroPositivo(valor: any, nomeCampo: string): string | null {
@@ -122,12 +128,36 @@ export class AgenteTools {
     try {
       const agendamento = await this.buscarAgendamentoPorId.executar(agendamentoId);
 
+      if (!agendamento) {
+        return { success: false, error: "Agendamento não encontrado" };
+      }
+
       if (context.perfil !== "ADMIN" && agendamento.usuarioId !== context.usuarioId) {
         return { success: false, error: "ACESSO_NEGADO" };
       }
 
-      const agendamentoCancelado = await this.cancelarAgendamento.executar(agendamentoId);
-      return { success: true, data: agendamentoCancelado };
+      // Gera token para confirmação posterior
+      const token = this.acaoConfirmacaoService.gerarToken(
+        "cancelar",
+        agendamentoId,
+        undefined,
+        context.usuarioId
+      );
+
+      const dataFormatada = agendamento.dataHoraInicio.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      return {
+        success: true,
+        pendente: true,
+        token,
+        resumo: `Confirma cancelar agendamento em ${dataFormatada}?`,
+      };
     } catch (erro: any) {
       return { success: false, error: erro.message };
     }
@@ -141,13 +171,48 @@ export class AgenteTools {
     if (erroData) return { success: false, error: erroData };
 
     try {
-      const resultado = await this.remarcarAgendamento.executar({
+      const agendamento = await this.buscarAgendamentoPorId.executar(agendamentoId);
+
+      if (!agendamento) {
+        return { success: false, error: "Agendamento não encontrado" };
+      }
+
+      if (context.perfil !== "ADMIN" && agendamento.usuarioId !== context.usuarioId) {
+        return { success: false, error: "ACESSO_NEGADO" };
+      }
+
+      const novaData = new Date(novaDataHoraInicio);
+
+      // Gera token para confirmação posterior
+      const token = this.acaoConfirmacaoService.gerarToken(
+        "remarcar",
         agendamentoId,
-        novaDataHoraInicio: new Date(novaDataHoraInicio),
-        usuarioId: context.usuarioId,
-        perfil: context.perfil,
+        novaData,
+        context.usuarioId
+      );
+
+      const dataAtualFormatada = agendamento.dataHoraInicio.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
       });
-      return { success: true, data: resultado };
+
+      const novaDataFormatada = novaData.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      return {
+        success: true,
+        pendente: true,
+        token,
+        resumo: `Confirma remarcar agendamento de ${dataAtualFormatada} para ${novaDataFormatada}?`,
+      };
     } catch (erro: any) {
       return { success: false, error: erro.message };
     }
@@ -217,6 +282,50 @@ export class AgenteTools {
         return this.remarcar_agendamento(args.agendamentoId, args.novaDataHoraInicio, context);
       default:
         return { success: false, error: `Ferramenta desconhecida: ${name}` };
+    }
+  }
+
+  async executarAcaoConfirmada(token: string, context: AgenteContext): Promise<ToolResult> {
+    let payload: any;
+    try {
+      payload = this.acaoConfirmacaoService.verificarToken(token);
+    } catch (erro: any) {
+      return { success: false, error: erro.message };
+    }
+
+    // Validações de segurança adicionais (caso o serviço não tenha validado)
+    if (payload.finalidade !== "agente-confirmacao") {
+      return { success: false, error: "TOKEN_FINALIDADE_INVALIDA" };
+    }
+
+    if (payload.tipo !== "cancelar" && payload.tipo !== "remarcar") {
+      return { success: false, error: "TOKEN_TIPO_DESCONHECIDO" };
+    }
+
+    // Verifica se o token pertence ao usuário autenticado
+    if (payload.usuarioId !== context.usuarioId) {
+      return { success: false, error: "TOKEN_USUARIO_DIFERENTE" };
+    }
+
+    try {
+      if (payload.tipo === "cancelar") {
+        const resultado = await this.cancelarAgendamento.executar(payload.agendamentoId);
+        return { success: true, data: resultado };
+      }
+
+      if (payload.tipo === "remarcar") {
+        const resultado = await this.remarcarAgendamento.executar({
+          agendamentoId: payload.agendamentoId,
+          novaDataHoraInicio: payload.novaDataHoraInicio!,
+          usuarioId: context.usuarioId,
+          perfil: context.perfil,
+        });
+        return { success: true, data: resultado };
+      }
+
+      return { success: false, error: "TOKEN_TIPO_DESCONHECIDO" };
+    } catch (erro: any) {
+      return { success: false, error: erro.message };
     }
   }
 }

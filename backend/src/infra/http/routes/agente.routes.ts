@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 import { autenticar } from "../middlewares/autenticar";
-import { agenteController } from "../controllers/AgenteController";
+import { AgenteController } from "../controllers/AgenteController";
 
 const router = Router();
 
@@ -13,11 +13,19 @@ const agenteLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Instância do controller
+const agenteControllerInstancia = new AgenteController();
+
 // Wrapper para garantir tipagem correta após autenticar
 const agenteHandler = (req: Request, res: Response, next: NextFunction) => {
-  agenteController(req, res).catch(next);
+  agenteControllerInstancia.handle(req, res).catch(next);
+};
+
+const confirmarHandler = (req: Request, res: Response, next: NextFunction) => {
+  agenteControllerInstancia.confirmar(req, res).catch(next);
 };
 
 router.post("/agente", agenteLimiter, autenticar, agenteHandler);
+router.post("/agente/confirmar", agenteLimiter, autenticar, confirmarHandler);
 
 export { router as agenteRoutes };
