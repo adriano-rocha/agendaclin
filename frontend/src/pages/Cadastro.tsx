@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../hooks/useAuth';
 
 export default function Cadastro() {
   const [nome, setNome] = useState('');
@@ -11,6 +12,7 @@ export default function Cadastro() {
   const [carregando, setCarregando] = useState(false);
 
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -19,7 +21,9 @@ export default function Cadastro() {
 
     try {
       await api.post('/usuarios', { nome, email, senha });
-      navigate('/login');
+      // Login automático após cadastro
+      await login(email, senha);
+      navigate('/agendamentos');
     } catch {
       setErro('Não foi possível concluir o cadastro. Verifique os dados.');
     } finally {

@@ -1,20 +1,30 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import api from '../services/api';
 import { AuthContext } from './AuthContext';
 import type { Usuario } from './AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [usuario, setUsuario] = useState<Usuario | null>(() => {
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(true);
+
+  // Inicializa auth do localStorage
+  useEffect(() => {
     const usuarioSalvo = localStorage.getItem('usuario');
-    return usuarioSalvo ? JSON.parse(usuarioSalvo) : null;
-  });
-
-  const [token, setToken] = useState<string | null>(() => {
-    return localStorage.getItem('token');
-  });
-
-  const [carregando] = useState(false);
+    const tokenSalvo = localStorage.getItem('token');
+    
+    if (usuarioSalvo && tokenSalvo) {
+      try {
+        setUsuario(JSON.parse(usuarioSalvo));
+        setToken(tokenSalvo);
+      } catch {
+        localStorage.removeItem('usuario');
+        localStorage.removeItem('token');
+      }
+    }
+    setCarregando(false);
+  }, []);
 
   async function login(email: string, senha: string) {
     const response = await api.post('/login', { email, senha });
