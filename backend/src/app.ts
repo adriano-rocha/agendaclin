@@ -11,6 +11,7 @@ import { webhookRoutes } from "./infra/http/routes/webhook.routes"; // 🔑 novo
 import { agenteRoutes } from "./infra/http/routes/agente.routes";
 
 const app = express();
+app.set("trust proxy", 1); // Necessário para Render/Cloudflare (X-Forwarded-For, rate-limit)
 const prisma = new PrismaClient();
 
 // 🔑 webhookRoutes precisa vir ANTES de express.json() — essa rota usa seu
