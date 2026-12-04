@@ -1,6 +1,0 @@
-fix: Login automático após cadastro + inicialização assíncrona do AuthProvider
-
-- Cadastro.tsx: faz login automático após criar usuário e redireciona para /agendamentos
-- AuthProvider.tsx: useEffect para carregar usuário/token do localStorage assincronamente, evita race condition no primeiro render
-
-Isso garante que o widget do agente apareça imediatamente após cadastro/login.
