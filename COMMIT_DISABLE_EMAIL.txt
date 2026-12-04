@@ -1,0 +1,7 @@
+chore: Desativa rotas Esqueci/Redefinir senha ate configurar SMTP no Render
+
+- Comenta rotas /recuperar-senha e /redefinir-senha no backend
+- Comenta link Esqueceu a senha no Login.tsx
+- Comenta imports e rotas /esqueci-senha e /redefinir-senha no App.tsx
+
+Para reativar: descomente e configure SMTP_HOST/PORT/USER/PASS/FROM no Render
