@@ -1,6 +1,8 @@
 import Stripe from "stripe";
+import { PrismaClient } from "@prisma/client";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const prisma = new PrismaClient();
 
 interface CriarSessaoCheckoutInput {
   agendamentoId: number;
@@ -40,5 +42,41 @@ export class CriarSessaoCheckout {
     });
 
     return { url: sessao.url! };
+  }
+
+  async buscarOuCriarCheckout(agendamentoId: number): Promise<{ url: string }> {
+    const agendamento = await prisma.agendamento.findUnique({
+      where: { id: agendamentoId },
+      include: {
+        profissional: {
+          include: {
+            especialidade: true,
+          },
+        },
+      },
+    });
+
+    if (!agendamento) {
+      throw new Error("Agendamento não encontrado");
+    }
+
+    if (agendamento.status === "CANCELADO") {
+      throw new Error("Não é possível pagar agendamento cancelado");
+    }
+
+    if (agendamento.status === "CONCLUIDO") {
+      throw new Error("Agendamento já concluído");
+    }
+
+    const especialidade = agendamento.profissional?.especialidade;
+    if (!especialidade || !especialidade.preco || Number(especialidade.preco) <= 0) {
+      throw new Error("Especialidade sem preço configurado");
+    }
+
+    return this.executar({
+      agendamentoId,
+      nomeEspecialidade: especialidade.nome,
+      preco: Number(especialidade.preco),
+    });
   }
 }

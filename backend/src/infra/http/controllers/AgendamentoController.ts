@@ -279,3 +279,64 @@ export async function confirmarAgendamentoController(
       .json({ erro: "Erro interno ao confirmar agendamento." });
   }
 }
+
+export async function buscarCheckoutAgendamentoController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const { id } = req.params;
+    const usuarioLogado = req.usuario;
+
+    const buscarAgendamentoPorId = new BuscarAgendamentoPorId(
+      agendamentoRepository,
+    );
+    const agendamento = await buscarAgendamentoPorId.executar(Number(id));
+
+    // Regra de permissão: não-admin só pode acessar o próprio agendamento
+    if (!usuarioLogado) {
+      return res.status(401).json({ erro: "Usuário não autenticado." });
+    }
+
+    if (
+      usuarioLogado.perfil !== "ADMIN" &&
+      agendamento.usuarioId !== usuarioLogado.id
+    ) {
+      return res
+        .status(403)
+        .json({ erro: "Acesso negado a este agendamento." });
+    }
+
+    if (agendamento.status === "CANCELADO") {
+      return res
+        .status(400)
+        .json({ erro: "Não é possível pagar agendamento cancelado." });
+    }
+
+    if (agendamento.status === "CONCLUIDO") {
+      return res
+        .status(400)
+        .json({ erro: "Agendamento já concluído." });
+    }
+
+    const sessao = await criarSessaoCheckout.buscarOuCriarCheckout(Number(id));
+
+    return res.status(200).json({ urlPagamento: sessao.url });
+  } catch (erro) {
+    if (erro instanceof Error && erro.message.includes("não encontrado")) {
+      return res.status(404).json({ erro: erro.message });
+    }
+    if (
+      erro instanceof Error &&
+      (erro.message.includes("preço configurado") ||
+        erro.message.includes("cancelado") ||
+        erro.message.includes("concluído"))
+    ) {
+      return res.status(400).json({ erro: erro.message });
+    }
+    console.error(erro);
+    return res
+      .status(500)
+      .json({ erro: "Erro interno ao gerar link de pagamento." });
+  }
+}

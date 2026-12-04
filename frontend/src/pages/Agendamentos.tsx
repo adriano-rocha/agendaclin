@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CreditCard } from 'lucide-react';
 import { useAgendamentos } from '../hooks/useAgendamentos';
 import { useAgendamentosSemana } from '../hooks/useAgendamentosSemana';
 import { useProfissionaisMap } from '../hooks/useProfissionaisMap';
@@ -13,6 +13,7 @@ import type { Agendamento } from '../types/Agendamento';
 
 type AcaoPendente = { tipo: 'cancelar' | 'confirmar'; id: number } | null;
 type Visualizacao = 'lista' | 'calendario';
+type AbaAgendamentos = 'ativos' | 'historico';
 
 const CORES_STATUS: Record<string, string> = {
   PENDENTE: 'bg-yellow-100 text-yellow-800',
@@ -20,6 +21,9 @@ const CORES_STATUS: Record<string, string> = {
   CANCELADO: 'bg-red-100 text-red-800',
   CONCLUIDO: 'bg-gray-100 text-gray-800',
 };
+
+const STATUS_ATIVOS = ['PENDENTE', 'CONFIRMADO'];
+const STATUS_HISTORICO = ['CANCELADO', 'CONCLUIDO'];
 
 function obterInicioDaSemana(data: Date): Date {
   const inicio = new Date(data);
@@ -40,18 +44,30 @@ function formatarIntervaloSemana(inicio: Date, fim: Date): string {
 }
 
 export function Agendamentos() {
-  const [statusFiltro, setStatusFiltro] = useState<string | undefined>(undefined);
+  const [aba, setAba] = useState<AbaAgendamentos>('ativos');
   const [visualizacao, setVisualizacao] = useState<Visualizacao>('lista');
   const [semanaReferencia, setSemanaReferencia] = useState(() => new Date());
-  const { agendamentos, pagina, setPagina, totalPaginas, carregando, erro, cancelar, confirmar } =
+  
+  // Filtro de status baseado na aba ativa
+  const statusFiltro = aba === 'ativos' ? STATUS_ATIVOS : STATUS_HISTORICO;
+  
+  const { agendamentos, pagina, setPagina, totalPaginas, carregando, erro, cancelar, confirmar, buscarCheckout, buscar } =
     useAgendamentos(1, statusFiltro);
   const { usuario } = useAuth();
   const { mapa: profissionaisMap } = useProfissionaisMap();
   const [acaoPendente, setAcaoPendente] = useState<AcaoPendente>(null);
   const [agendamentoSelecionado, setAgendamentoSelecionado] = useState<Agendamento | null>(null);
+  const [carregandoCheckout, setCarregandoCheckout] = useState<number | null>(null);
 
   const inicioDaSemana = obterInicioDaSemana(semanaReferencia);
   const fimDaSemana = obterFimDaSemana(inicioDaSemana);
+
+  // Ouve evento do chat para recarregar agendamentos
+  useEffect(() => {
+    const handleAtualizar = () => buscar();
+    window.addEventListener('agendamentos-atualizados', handleAtualizar);
+    return () => window.removeEventListener('agendamentos-atualizados', handleAtualizar);
+  }, [buscar]);
 
   const {
     agendamentos: agendamentosDaSemana,
@@ -100,6 +116,19 @@ export function Agendamentos() {
     }
   }
 
+  async function irParaPagamento(agendamentoId: number) {
+    setCarregandoCheckout(agendamentoId);
+    try {
+      const url = await buscarCheckout(agendamentoId);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      toast.success('Redirecionando para pagamento...');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.erro || 'Erro ao gerar link de pagamento');
+    } finally {
+      setCarregandoCheckout(null);
+    }
+  }
+
   if (carregando) {
     return (
       <div className="flex justify-center items-center min-h-screen">
@@ -122,6 +151,26 @@ export function Agendamentos() {
         <h1 className="text-2xl font-bold text-gray-900">Meus Agendamentos</h1>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          {/* Abas Ativos / Histórico */}
+          <div className="inline-flex rounded-md border border-gray-200 p-0.5 w-full sm:w-auto">
+            <button
+              onClick={() => setAba('ativos')}
+              className={`cursor-pointer rounded px-4 py-1.5 text-sm font-medium transition-colors ${
+                aba === 'ativos' ? 'bg-primary text-white' : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              Ativos
+            </button>
+            <button
+              onClick={() => setAba('historico')}
+              className={`cursor-pointer rounded px-4 py-1.5 text-sm font-medium transition-colors ${
+                aba === 'historico' ? 'bg-primary text-white' : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              Histórico
+            </button>
+          </div>
+
           <div className="inline-flex rounded-md border border-gray-200 p-0.5">
             <button
               onClick={() => setVisualizacao('lista')}
@@ -140,18 +189,6 @@ export function Agendamentos() {
               Calendário
             </button>
           </div>
-
-          <select
-            value={statusFiltro ?? ''}
-            onChange={(e) => setStatusFiltro(e.target.value || undefined)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-700 sm:w-auto"
-          >
-            <option value="">Todos os status</option>
-            <option value="PENDENTE">Pendente</option>
-            <option value="CONFIRMADO">Confirmado</option>
-            <option value="CANCELADO">Cancelado</option>
-            <option value="CONCLUIDO">Concluído</option>
-          </select>
 
           <Link
             to="/agendamentos/novo"
@@ -256,6 +293,19 @@ export function Agendamentos() {
                       className="cursor-pointer px-3 py-1.5 text-sm font-medium text-green-700 bg-green-50 rounded-md hover:bg-green-100"
                     >
                       Confirmar
+                    </button>
+                  )}
+
+                  {agendamento.status === 'PENDENTE' && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        irParaPagamento(agendamento.id);
+                      }}
+                      disabled={carregandoCheckout === agendamento.id}
+                      className="cursor-pointer px-3 py-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 rounded-md hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                    >
+                      <CreditCard size={14} /> Pagar
                     </button>
                   )}
                 </div>

@@ -4,18 +4,21 @@ import {
   criarAgendamento,
   cancelarAgendamento,
   confirmarAgendamento,
+  buscarCheckoutAgendamento,
 } from "../services/agendamentoService";
 import type {
   Agendamento,
   CriarAgendamentoPayload,
 } from "../types/Agendamento";
 
-export function useAgendamentos(paginaInicial = 1, statusFiltro?: string) {
+export function useAgendamentos(paginaInicial = 1, statusFiltro?: string | string[]) {
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>([]);
   const [pagina, setPagina] = useState(paginaInicial);
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+
+  const statusArray = Array.isArray(statusFiltro) ? statusFiltro : (statusFiltro ? [statusFiltro] : undefined);
 
   const buscar = useCallback(async () => {
     setCarregando(true);
@@ -27,7 +30,7 @@ export function useAgendamentos(paginaInicial = 1, statusFiltro?: string) {
 
       const resultado = await listarAgendamentos({
         page: pagina,
-        status: statusFiltro,
+        status: statusArray,
         dataInicio: cortePor24h,
       });
       setAgendamentos(resultado.dados);
@@ -37,7 +40,7 @@ export function useAgendamentos(paginaInicial = 1, statusFiltro?: string) {
     } finally {
       setCarregando(false);
     }
-  }, [pagina, statusFiltro]);
+  }, [pagina, statusArray]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -61,6 +64,11 @@ export function useAgendamentos(paginaInicial = 1, statusFiltro?: string) {
     await buscar();
   }
 
+  async function buscarCheckout(id: number): Promise<string> {
+    const { urlPagamento } = await buscarCheckoutAgendamento(id);
+    return urlPagamento;
+  }
+
   return {
     agendamentos,
     pagina,
@@ -71,5 +79,7 @@ export function useAgendamentos(paginaInicial = 1, statusFiltro?: string) {
     criar,
     cancelar,
     confirmar,
+    buscarCheckout,
+    buscar,
   };
 }

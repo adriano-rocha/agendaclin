@@ -1,0 +1,8 @@
+- Terminal é PowerShell 5: nunca use &&. Use ; ou Set-Location.
+- O tsconfig.json fica em backend/. Rode comandos com Set-Location backend; ...
+- Nunca rode npm install na raiz. Dependências só em backend/ ou frontend/.
+- NÃO implemente nada antes do meu OK nos pontos de parada que eu indicar.
+- Não reformate código, não mude aspas, não remova acentos nem comentários.
+- Só edite os arquivos que eu listar como permitidos.
+- Não faça commit. Eu faço.
+- Só diga que terminou depois de rodar npx tsc --noEmit e npx jest dentro de backend/.
