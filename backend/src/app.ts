@@ -1,5 +1,6 @@
 import express from "express";
 import cors from 'cors';
+import { PrismaClient } from '@prisma/client';
 import { usuarioRoutes } from "./infra/http/routes/usuario.routes";
 import { autenticacaoRoutes } from "./infra/http/routes/autenticacao.routes";
 import { especialidadeRoutes } from "./infra/http/routes/especialidade.routes";
@@ -10,6 +11,7 @@ import { webhookRoutes } from "./infra/http/routes/webhook.routes"; // 🔑 novo
 import { agenteRoutes } from "./infra/http/routes/agente.routes";
 
 const app = express();
+const prisma = new PrismaClient();
 
 // 🔑 webhookRoutes precisa vir ANTES de express.json() — essa rota usa seu
 // próprio parser (express.raw), então não pode passar pelo parser global
@@ -38,6 +40,16 @@ app.use(agenteRoutes);
 
 app.get("/perfil", autenticar, (req, res) => {
   res.status(200).json({ mensagem: "Acesso liberado", usuario: req.usuario });
+});
+
+// Health check explícito para Render
+app.get("/health", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+  } catch (error) {
+    res.status(503).json({ status: "error", error: "Database unavailable" });
+  }
 });
 
 app.get("/", (req, res) => {

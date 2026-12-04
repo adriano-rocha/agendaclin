@@ -1,4 +1,0 @@
-fix: Porta dinâmica para Render (process.env.PORT)
-
-- main.ts: usa process.env.PORT || 3000 em vez de 3000 hardcoded
-- Render define PORT dinamicamente; sem isso o health check falha e retorna 503
