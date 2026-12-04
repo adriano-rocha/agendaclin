@@ -290,4 +290,5 @@ Regras importantes:
   }
 }
 
-export const agenteController = new AgenteController().handle.bind(new AgenteController());
+const agenteControllerInstance = new AgenteController();
+export const agenteController = agenteControllerInstance.handle.bind(agenteControllerInstance);
