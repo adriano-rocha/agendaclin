@@ -9,7 +9,7 @@ function formatarDataISO(data: Date): string {
 export function useAgendamentosSemana(
   inicio: Date,
   fim: Date,
-  statusFiltro?: string,
+  statusFiltro?: string | string[],
   habilitado = true
 ) {
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>([]);
@@ -19,6 +19,8 @@ export function useAgendamentosSemana(
   const dataInicio = formatarDataISO(inicio);
   const dataFim = formatarDataISO(fim);
 
+  const statusArray = Array.isArray(statusFiltro) ? statusFiltro : (statusFiltro ? [statusFiltro] : undefined);
+
   const buscar = useCallback(async () => {
     if (!habilitado) return;
 
@@ -27,7 +29,7 @@ export function useAgendamentosSemana(
     try {
       const primeira = await listarAgendamentos({
         page: 1,
-        status: statusFiltro,
+        status: statusArray,
         dataInicio,
         dataFim,
       });
@@ -38,7 +40,7 @@ export function useAgendamentosSemana(
           Array.from({ length: primeira.totalPaginas - 1 }, (_, i) =>
             listarAgendamentos({
               page: i + 2,
-              status: statusFiltro,
+              status: statusArray,
               dataInicio,
               dataFim,
             })
@@ -61,6 +63,13 @@ export function useAgendamentosSemana(
     queueMicrotask(() => {
       buscar();
     });
+  }, [buscar]);
+
+  // Ouve evento de atualização (chat, webhook, etc.)
+  useEffect(() => {
+    const handleAtualizar = () => buscar();
+    window.addEventListener('agendamentos-atualizados', handleAtualizar);
+    return () => window.removeEventListener('agendamentos-atualizados', handleAtualizar);
   }, [buscar]);
 
   return { agendamentos, carregando, erro };

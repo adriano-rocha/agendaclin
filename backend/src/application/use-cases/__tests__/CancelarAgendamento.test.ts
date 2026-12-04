@@ -9,6 +9,7 @@ describe('CancelarAgendamento', () => {
       buscarConflitosDoDia: jest.fn(),
       buscarPorId: jest.fn(),
       listar: jest.fn(),
+      listarComProfissional: jest.fn(),
       atualizarStatus: jest.fn(),
       transacao: jest.fn(),
     };

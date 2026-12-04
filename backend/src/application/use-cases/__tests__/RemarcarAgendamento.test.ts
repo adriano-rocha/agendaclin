@@ -8,6 +8,7 @@ describe("RemarcarAgendamento", () => {
       buscarConflitosDoDia: jest.fn(),
       buscarPorId: jest.fn(),
       listar: jest.fn(),
+      listarComProfissional: jest.fn(),
       atualizarStatus: jest.fn(),
       transacao: jest.fn(async (fn: any) => fn(mock)),
     };

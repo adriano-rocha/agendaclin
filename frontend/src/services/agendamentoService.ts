@@ -3,7 +3,7 @@ import type { Agendamento, CriarAgendamentoPayload } from '../types/Agendamento'
 
 interface ListarAgendamentosParams {
   page?: number;
-  status?: string;
+  status?: string | string[];
   profissionalId?: number;
   dataInicio?: string;
   dataFim?: string;
@@ -18,6 +18,10 @@ interface ListarAgendamentosResponse {
 
 export interface RespostaCriarAgendamento {
   agendamento: Agendamento;
+  urlPagamento: string;
+}
+
+export interface RespostaCheckout {
   urlPagamento: string;
 }
 
@@ -42,6 +46,11 @@ export async function cancelarAgendamento(id: number): Promise<Agendamento> {
 
 export async function confirmarAgendamento(id: number): Promise<Agendamento> {
   const response = await api.patch(`/agendamentos/${id}/confirmar`);
+  return response.data;
+}
+
+export async function buscarCheckoutAgendamento(id: number): Promise<RespostaCheckout> {
+  const response = await api.get(`/agendamentos/${id}/checkout`);
   return response.data;
 }
 

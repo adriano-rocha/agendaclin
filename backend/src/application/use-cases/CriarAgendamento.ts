@@ -15,6 +15,30 @@ export class CriarAgendamento {
   async executar(input: CriarAgendamentoInput): Promise<Agendamento> {
     const { usuarioId, profissionalId, dataHoraInicio } = input;
 
+    const erro = await this.verificarConflitos(usuarioId, profissionalId, dataHoraInicio);
+    if (erro) throw new Error(erro);
+
+    const dataHoraFim = new Date(
+      dataHoraInicio.getTime() + DURACAO_CONSULTA_MINUTOS * 60 * 1000,
+    );
+
+    const novoAgendamento = new Agendamento(
+      null,
+      usuarioId,
+      profissionalId,
+      dataHoraInicio,
+      dataHoraFim,
+      'PENDENTE',
+    );
+
+    return this.agendamentoRepository.criar(novoAgendamento);
+  }
+
+  async verificarConflitos(
+    usuarioId: number,
+    profissionalId: number,
+    dataHoraInicio: Date
+  ): Promise<string | null> {
     const dataHoraFim = new Date(
       dataHoraInicio.getTime() + DURACAO_CONSULTA_MINUTOS * 60 * 1000,
     );
@@ -38,18 +62,8 @@ export class CriarAgendamento {
     );
 
     if (temConflito) {
-      throw new Error('Conflito de horário: profissional ou paciente já possui agendamento nesse período.');
+      return 'Conflito de horário: profissional ou paciente já possui agendamento nesse período.';
     }
-
-    const novoAgendamento = new Agendamento(
-      null,
-      usuarioId,
-      profissionalId,
-      dataHoraInicio,
-      dataHoraFim,
-      'PENDENTE',
-    );
-
-    return this.agendamentoRepository.criar(novoAgendamento);
+    return null;
   }
 }

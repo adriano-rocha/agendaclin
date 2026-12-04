@@ -13,6 +13,8 @@ import { Agendamentos } from './pages/Agendamentos';
 import { NovoAgendamento } from './pages/NovoAgendamento';
 import Profissionais from './pages/Profissionais';
 import Perfil from './pages/Perfil';
+import EsqueciSenha from './pages/EsqueciSenha';
+import RedefinirSenha from './pages/RedefinirSenha';
 
 function App() {
   return (
@@ -22,6 +24,8 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/cadastro" element={<Cadastro />} />
+          <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+          <Route path="/redefinir-senha" element={<RedefinirSenha />} />
 
           <Route element={<RotaProtegida />}>
             <Route element={<DashboardLayout />}>

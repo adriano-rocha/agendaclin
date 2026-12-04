@@ -3,6 +3,7 @@ import { createHmac } from "crypto";
 import { IAcaoConfirmacaoService, AcaoConfirmacaoPayload } from "../../application/services/IAcaoConfirmacaoService";
 
 const EXPIRACAO_SEGUNDOS = 5 * 60; // 5 minutos
+const EXPIRACAO_RECUPERACAO_SEGUNDOS = 60 * 60; // 1 hora
 
 function getSecret(): string {
   const base = process.env.JWT_SECRET;
@@ -16,24 +17,27 @@ function getSecret(): string {
 
 export class JwtAcaoConfirmacaoService implements IAcaoConfirmacaoService {
   gerarToken(
-    tipo: "cancelar" | "remarcar",
-    agendamentoId: number,
+    tipo: "cancelar" | "remarcar" | "criar" | "recuperar-senha",
+    agendamentoId: number | undefined,
     novaDataHoraInicio: Date | undefined,
-    usuarioId: number
+    usuarioId: number,
+    profissionalId?: number
   ): string {
     const payload: AcaoConfirmacaoPayload = {
       finalidade: "agente-confirmacao",
       tipo,
       agendamentoId,
       novaDataHoraInicio,
+      profissionalId,
       usuarioId,
     };
 
-    return jwt.sign(payload, getSecret(), { expiresIn: EXPIRACAO_SEGUNDOS, algorithm: "HS256" });
+    const expiresIn = tipo === "recuperar-senha" ? EXPIRACAO_RECUPERACAO_SEGUNDOS : EXPIRACAO_SEGUNDOS;
+    return jwt.sign(payload, getSecret(), { expiresIn, algorithm: "HS256" });
   }
 
   verificarToken(token: string): AcaoConfirmacaoPayload {
-        let decoded: any;
+    let decoded: any;
     try {
       decoded = jwt.verify(token, getSecret(), { algorithms: ["HS256"] });
     } catch (erro: any) {
@@ -47,7 +51,8 @@ export class JwtAcaoConfirmacaoService implements IAcaoConfirmacaoService {
       throw new Error("TOKEN_FINALIDADE_INVALIDA");
     }
 
-    if (decoded.tipo !== "cancelar" && decoded.tipo !== "remarcar") {
+    const tiposValidos = ["cancelar", "remarcar", "criar", "recuperar-senha"];
+    if (!tiposValidos.includes(decoded.tipo)) {
       throw new Error("TOKEN_TIPO_DESCONHECIDO");
     }
 
@@ -61,6 +66,10 @@ export class JwtAcaoConfirmacaoService implements IAcaoConfirmacaoService {
 
     if (decoded.novaDataHoraInicio) {
       payload.novaDataHoraInicio = new Date(decoded.novaDataHoraInicio);
+    }
+
+    if (decoded.profissionalId) {
+      payload.profissionalId = decoded.profissionalId;
     }
 
     return payload;

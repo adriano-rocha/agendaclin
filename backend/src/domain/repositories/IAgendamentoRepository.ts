@@ -22,6 +22,11 @@ export interface IAgendamentoRepository {
     pagina: number,
     limite: number,
   ): Promise<{ dados: Agendamento[]; total: number }>;
+  listarComProfissional(
+    filtros: FiltrosAgendamento,
+    pagina: number,
+    limite: number,
+  ): Promise<{ dados: Agendamento[]; total: number }>;
   atualizarStatus(id: number, status: string): Promise<Agendamento>;
   // Para transações (ex: RemarcarAgendamento)
   transacao<T>(fn: (repo: IAgendamentoRepository) => Promise<T>): Promise<T>;

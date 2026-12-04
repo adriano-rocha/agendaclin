@@ -78,6 +78,12 @@ export default function Login() {
           </button>
         </form>
 
+        <p className="text-sm text-gray-600 text-center mt-2">
+          <Link to="/esqueci-senha" className="text-blue-600 font-medium hover:underline">
+            Esqueceu a senha?
+          </Link>
+        </p>
+
         <p className="text-sm text-gray-600 text-center mt-4">
           Não tem conta?{' '}
           <Link to="/cadastro" className="text-blue-600 font-medium hover:underline">

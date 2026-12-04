@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { Sidebar } from "./Sidebar";
+import { useAuth } from "../../hooks/useAuth";
+import { AgenteChatWidget } from "../AgenteChatWidget";
 
 export function DashboardLayout() {
   const [sidebarAberta, setSidebarAberta] = useState(false);
+  const { usuario } = useAuth();
 
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -40,6 +43,14 @@ export function DashboardLayout() {
           </div>
         </main>
       </div>
+
+      {/* Widget do Agente - Assistente Virtual */}
+      {usuario && (
+        <AgenteChatWidget 
+          usuarioId={usuario.id} 
+          usuarioNome={usuario.nome} 
+        />
+      )}
     </div>
   );
 }
