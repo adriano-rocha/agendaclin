@@ -12,7 +12,7 @@ import {
 } from "../../../application/use-cases/AgenteTools";
 import { JwtAcaoConfirmacaoService } from "../../../infra/services/JwtAcaoConfirmacaoService";
 
-const MODELO_PADRAO = "llama-3.3-70b-versatile";
+const MODELO_PADRAO = "llama-3.1-70b-versatile";
 const MAX_ITERACOES = 3;
 const MAX_MENSAGENS_HISTORICO = 10;
 const MAX_CARACTERES_MENSAGEM = 1000;
