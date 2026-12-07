@@ -12,11 +12,15 @@ import {
 } from "../../../application/use-cases/AgenteTools";
 import { JwtAcaoConfirmacaoService } from "../../../infra/services/JwtAcaoConfirmacaoService";
 
-// Use llama-3.1-8b-instant que suporta function calling (local tool calling) corretamente
-// O modelo openai/gpt-oss-120b usa "built-in tools" (browser search, code execution) 
-// e não suporta local function calling da mesma forma
-// llama-3.3-70b-versatile pode não estar disponível em todos os planos
-const MODELO_PADRAO = "llama-3.1-8b-instant";
+// Lista de modelos que suportam function calling (local tool calling), em ordem de preferência
+// O código testa cada um até achar um que funcione (model_not_found = tenta próximo)
+const MODELOS_FUNCTION_CALLING = [
+  "llama-3.3-70b-versatile",      // Production, 70B - melhor qualidade
+  "llama-3.1-8b-instant",         // Production, 8B - mais rápido
+  "llama3-8b-8192",               // Legado (mesmo que llama-3.1-8b-instant)
+  "llama3-70b-8192",              // Legado (mesmo que llama-3.3-70b-versatile)
+];
+
 const MAX_ITERACOES = 3;
 const MAX_MENSAGENS_HISTORICO = 10;
 const MAX_CARACTERES_MENSAGEM = 1000;
@@ -116,6 +120,13 @@ export class AgenteController {
         return res.status(503).json({ erro: "Assistente indisponível no momento" });
       }
 
+      // Descobre qual modelo funciona (com fallback automático)
+      const modelo = await this.obterModeloDisponivel();
+      if (!modelo) {
+        console.error("Agente indisponível: nenhum modelo com function calling acessível");
+        return res.status(503).json({ erro: "Assistente indisponível no momento" });
+      }
+
       const context: AgenteContext = {
         usuarioId: req.usuario.id,
         perfil: req.usuario.perfil,
@@ -132,7 +143,7 @@ export class AgenteController {
 
       for (let i = 0; i < MAX_ITERACOES; i++) {
         const completion = await groq.chat.completions.create({
-          model: process.env.GROQ_MODEL ?? MODELO_PADRAO,
+          model: modelo,
           messages,
           tools,
           tool_choice: "auto",
@@ -190,12 +201,66 @@ export class AgenteController {
     }
   }
 
+  private modeloFuncionando: string | null = null;
+
   private getGroq(): Groq | null {
     if (!process.env.GROQ_API_KEY) return null;
     if (!this.groq) {
       this.groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
     }
     return this.groq;
+  }
+
+  private async testarModelo(modelo: string): Promise<boolean> {
+    const groq = this.getGroq();
+    if (!groq) return false;
+    
+    try {
+      // Teste rápido: 1 token, sem tools, só verifica se modelo existe
+      await groq.chat.completions.create({
+        model: modelo,
+        messages: [{ role: "user", content: "teste" }],
+        max_tokens: 1,
+        temperature: 0,
+      });
+      return true;
+    } catch (erro: any) {
+      if (erro?.status === 404 || erro?.code === "model_not_found") {
+        return false;
+      }
+      // Outros erros (rate limit, auth) = modelo existe, só não deu certo agora
+      return true;
+    }
+  }
+
+  private async obterModeloDisponivel(): Promise<string | null> {
+    // Se já achou um que funciona, usa ele
+    if (this.modeloFuncionando) return this.modeloFuncionando;
+
+    // Primeiro tenta o modelo configurado no .env
+    const modeloEnv = process.env.GROQ_MODEL;
+    if (modeloEnv) {
+      const ok = await this.testarModelo(modeloEnv);
+      if (ok) {
+        this.modeloFuncionando = modeloEnv;
+        console.log(`[AGENTE] Usando modelo do .env: ${modeloEnv}`);
+        return modeloEnv;
+      }
+      console.warn(`[AGENTE] Modelo do .env (${modeloEnv}) não disponível, testando fallbacks...`);
+    }
+
+    // Testa a lista de fallbacks
+    for (const modelo of MODELOS_FUNCTION_CALLING) {
+      const ok = await this.testarModelo(modelo);
+      if (ok) {
+        this.modeloFuncionando = modelo;
+        console.log(`[AGENTE] Fallback funcionando: ${modelo}`);
+        return modelo;
+      }
+    }
+
+    console.error("[AGENTE] NENHUM modelo com function calling disponível!");
+    return null;
   }
 
   // O cliente só pode enviar mensagens "user" e "assistant" em texto.
