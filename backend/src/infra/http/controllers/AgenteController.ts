@@ -12,10 +12,11 @@ import {
 } from "../../../application/use-cases/AgenteTools";
 import { JwtAcaoConfirmacaoService } from "../../../infra/services/JwtAcaoConfirmacaoService";
 
-// Use llama-3.3-70b-versatile que suporta function calling (local tool calling) corretamente
+// Use llama-3.1-8b-instant que suporta function calling (local tool calling) corretamente
 // O modelo openai/gpt-oss-120b usa "built-in tools" (browser search, code execution) 
 // e não suporta local function calling da mesma forma
-const MODELO_PADRAO = "llama-3.3-70b-versatile";
+// llama-3.3-70b-versatile pode não estar disponível em todos os planos
+const MODELO_PADRAO = "llama-3.1-8b-instant";
 const MAX_ITERACOES = 3;
 const MAX_MENSAGENS_HISTORICO = 10;
 const MAX_CARACTERES_MENSAGEM = 1000;
